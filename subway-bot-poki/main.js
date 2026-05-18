@@ -8,10 +8,12 @@
  *   2. Launch Chromium, navigate to the Poki game URL, dismiss
  *      common consent overlays, find the game iframe.
  *   3. Wait 5 seconds for ads to settle.
- *   4. If startScreen detected -> press Space to begin.
+ *   4. Detect startScreen -> click into the canvas (user gesture)
+ *      AND press Space to begin the run. We retry this a few times
+ *      because Subway Surfers occasionally needs two nudges.
  *   5. Game loop every 150 ms:
  *        screenshot -> Gemini -> decision -> key press
- *   6. On game over -> wait 3 s -> press Space -> resume.
+ *   6. On game over -> wait 3 s -> click + press Space -> resume.
  *   7. Print a stats line (runtime / actions / deaths) every 10 s.
  *   8. On any uncaught crash, restart the browser and continue.
  * --------------------------------------------------------------
@@ -33,6 +35,11 @@ const MAX_SESSION_MINUTES = parseInt(process.env.MAX_SESSION_MINUTES || '30', 10
 const STATS_PRINT_INTERVAL_MS = 10_000;
 const AD_GRACE_PERIOD_MS = 5_000;
 const GAME_OVER_WAIT_MS = 3_000;
+const DEBUG = process.env.DEBUG === 'true';
+
+// How long to wait between consecutive start-screen presses before
+// declaring the run "started" anyway and letting the game loop take over.
+const START_PRESS_INTERVAL_MS = 1_500;
 
 const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
 
@@ -76,16 +83,15 @@ class Stats {
 // ---- Main -----------------------------------------------------------------
 
 async function main() {
-  console.log('[main] booting subway-bot-poki');
+  console.log(`[main] booting subway-bot-poki (debug=${DEBUG})`);
 
   const stats = new Stats();
-  const vision = new VisionAnalyzer();
+  const vision = new VisionAnalyzer({ debug: DEBUG });
 
-  // Track whether we've already nudged the current run to start.
   let runStarted = false;
+  let lastStartPressAt = 0;
   let stopping = false;
 
-  // Allow `Ctrl-C` to clean up.
   let activeBrowser = null;
   const stop = async (code = 0) => {
     if (stopping) return;
@@ -105,11 +111,13 @@ async function main() {
     stats.recordError();
   });
   process.on('unhandledRejection', (err) => {
-    logError('main.unhandledRejection', err instanceof Error ? err : new Error(String(err)));
+    logError(
+      'main.unhandledRejection',
+      err instanceof Error ? err : new Error(String(err))
+    );
     stats.recordError();
   });
 
-  // Stats dashboard.
   const statsTimer = setInterval(() => stats.print(), STATS_PRINT_INTERVAL_MS);
 
   const sessionDeadline =
@@ -120,11 +128,13 @@ async function main() {
   // ---- Outer "supervisor" loop: restart browser on hard failure -------
   while (!stopping) {
     if (sessionDeadline && Date.now() > sessionDeadline) {
-      console.log(`[main] reached MAX_SESSION_MINUTES=${MAX_SESSION_MINUTES}, exiting`);
+      console.log(
+        `[main] reached MAX_SESSION_MINUTES=${MAX_SESSION_MINUTES}, exiting`
+      );
       break;
     }
 
-    const browser = new BrowserController();
+    const browser = new BrowserController({ debug: DEBUG });
     activeBrowser = browser;
     const engine = new DecisionEngine(browser, stats);
 
@@ -134,7 +144,17 @@ async function main() {
       console.log(`[main] waiting ${AD_GRACE_PERIOD_MS}ms for ads to settle`);
       await sleep(AD_GRACE_PERIOD_MS);
 
-      // ---- Inner game loop --------------------------------------------
+      // Initial nudge: most HTML5 games need one user gesture (a real
+      // click on the canvas) before any keyboard input is honored.
+      try {
+        await browser.clickCenter();
+      } catch (err) {
+        logError('main.initialClick', err);
+      }
+
+      runStarted = false;
+      lastStartPressAt = 0;
+
       await runGameLoop({
         browser,
         vision,
@@ -142,13 +162,17 @@ async function main() {
         stats,
         getRunStarted: () => runStarted,
         setRunStarted: (v) => { runStarted = v; },
+        getLastStartPressAt: () => lastStartPressAt,
+        setLastStartPressAt: (v) => { lastStartPressAt = v; },
         sessionDeadline,
         isStopping: () => stopping,
       });
     } catch (err) {
       logError('main.gameLoop', err);
       stats.recordError();
-      console.error(`[main] inner loop crashed: ${err.message} - restarting browser`);
+      console.error(
+        `[main] inner loop crashed: ${err.message} - restarting browser`
+      );
       runStarted = false;
     } finally {
       try { await browser.stop(); } catch {}
@@ -156,7 +180,6 @@ async function main() {
     }
 
     if (!stopping) {
-      // Brief pause before relaunching to avoid a tight crash loop.
       await sleep(1500);
     }
   }
@@ -178,6 +201,8 @@ async function runGameLoop({
   stats,
   getRunStarted,
   setRunStarted,
+  getLastStartPressAt,
+  setLastStartPressAt,
   sessionDeadline,
   isStopping,
 }) {
@@ -194,17 +219,18 @@ async function runGameLoop({
     } catch (err) {
       logError('main.frame', err);
       stats.recordError();
-      // If the page died, bubble up to the supervisor for a fresh browser.
       if (/closed|crash|Target/i.test(err.message)) throw err;
       await sleep(LOOP_INTERVAL_MS);
       continue;
     }
 
     // ---- High-level state machine ----------------------------------
+
     if (decision.gameOver) {
       console.warn('[main] game over detected');
       stats.recordDeath();
       setRunStarted(false);
+      setLastStartPressAt(0);
       await sleep(GAME_OVER_WAIT_MS);
       try {
         await browser.clickCenter();
@@ -219,23 +245,34 @@ async function runGameLoop({
     }
 
     if (decision.startScreen) {
-      if (!getRunStarted()) {
-        console.log('[main] start screen detected, pressing Space');
+      // Re-press start with throttling. Subway Surfers occasionally
+      // ignores the very first Space (the canvas hasn't claimed
+      // focus yet), so we keep retrying until startScreen flips.
+      const now = Date.now();
+      if (now - getLastStartPressAt() >= START_PRESS_INTERVAL_MS) {
+        console.log('[main] start screen detected, click + Space');
         try {
           await browser.clickCenter();
           await sleep(120);
           await browser.pressKey('Space');
-          setRunStarted(true);
         } catch (err) {
           logError('main.startPress', err);
         }
+        setLastStartPressAt(now);
       }
+      // Important: do NOT mark runStarted=true here. We only flip
+      // that flag once the vision analyzer reports startScreen=false,
+      // which is the real signal the game has started.
       await sleep(LOOP_INTERVAL_MS);
       continue;
     }
 
     // Mid-run: act on the decision.
+    if (!getRunStarted()) {
+      console.log('[main] gameplay detected, run started');
+    }
     setRunStarted(true);
+
     try {
       await engine.execute(decision);
     } catch (err) {

@@ -8,9 +8,13 @@
  * - Endpoint: https://generativelanguage.googleapis.com/v1beta
  * - Auth:    `?key=GEMINI_API_KEY` query parameter.
  *
- * The model is asked to reply with raw JSON. Even when it cooperates
- * it occasionally wraps the answer in ```json fences, so we strip
- * those defensively before parsing.
+ * The model is asked to reply with raw JSON (responseMimeType is
+ * also set so Gemini stays in JSON mode). We additionally strip
+ * markdown fences before parsing in case it slips up.
+ *
+ * Debug mode (DEBUG=true) prints the raw model response and the
+ * parsed decision to the console for every frame so you can see
+ * exactly what Gemini is producing.
  * --------------------------------------------------------------
  */
 
@@ -23,20 +27,46 @@ const DEFAULT_MODEL = process.env.GEMINI_MODEL || 'gemini-2.0-flash';
 const API_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
 const REQUEST_TIMEOUT_MS = 20_000;
 
-const PROMPT = `Analyze this Subway Surfers screenshot.
-Return ONLY raw JSON no markdown:
+// More structured prompt: avoids the slash-separated enum (which
+// confuses the model into emitting the literal string "left/right/...")
+// and clearly defines what counts as the start screen / game-over.
+const PROMPT = `You are looking at a screenshot of the Subway Surfers game.
+
+Respond with ONLY raw JSON (no prose, no markdown, no code fences) in this
+exact shape and with these allowed values:
+
 {
-  bestMove: left/right/jump/roll/none,
-  gameOver: true/false,
-  startScreen: true/false,
-  obstacle: true/false
+  "bestMove":    "left" | "right" | "jump" | "roll" | "none",
+  "gameOver":    true | false,
+  "startScreen": true | false,
+  "obstacle":    true | false
 }
-Rules:
-- Obstacle directly ahead = jump
-- Obstacle on left = right
-- Obstacle on right = left
-- Game over screen = gameOver true
-- Press to play screen = startScreen true`;
+
+Rules for choosing values:
+
+- "startScreen" = true if the screen shows ANY of:
+    * a "Tap to play" / "Press to play" / "Play" button
+    * the Subway Surfers title / character pose / loading splash
+    * a "Start" or "Continue" prompt before gameplay
+- "gameOver" = true if the screen shows ANY of:
+    * "Game Over", "Save Me", "Revive", "Continue?" with a timer
+    * the post-run results / score summary screen
+- "obstacle" = true if there is a clear obstacle (train, barrier,
+  light pole, jump-pad sign) in the player's lane within roughly
+  the next ~2 seconds of running.
+- "bestMove":
+    * "jump"  if an obstacle directly ahead can be cleared by jumping
+              (small barrier, low train, jump-pad).
+    * "roll"  if an obstacle ahead is a low ceiling / overhead
+              barrier that needs sliding under.
+    * "left"  if the safe lane is to the player's left.
+    * "right" if the safe lane is to the player's right.
+    * "none"  ONLY if no action is needed AND it is NOT the start
+              screen. If startScreen=true, still set bestMove="none".
+
+If you are uncertain between two moves, prefer "jump" over a lane change.
+
+Output a single JSON object. Do not wrap it in any other text.`;
 
 const SAFE_DEFAULT = Object.freeze({
   bestMove: 'none',
@@ -49,7 +79,8 @@ class VisionAnalyzer {
   /**
    * @param {object} [options]
    * @param {string} [options.apiKey]  Defaults to env GEMINI_API_KEY.
-   * @param {string} [options.model]   Defaults to env GEMINI_MODEL or gemini-2.0-flash.
+   * @param {string} [options.model]   Defaults to env GEMINI_MODEL.
+   * @param {boolean} [options.debug]  Defaults to env DEBUG.
    */
   constructor(options = {}) {
     this.apiKey = options.apiKey || process.env.GEMINI_API_KEY;
@@ -58,18 +89,12 @@ class VisionAnalyzer {
     }
     this.model = options.model || DEFAULT_MODEL;
     this.endpoint = `${API_BASE}/${this.model}:generateContent`;
+    this.debug = options.debug ?? (process.env.DEBUG === 'true');
   }
 
   /**
    * Analyze a base64-encoded PNG screenshot.
    * @param {string} base64Png
-   * @returns {Promise<{
-   *   bestMove: 'left'|'right'|'jump'|'roll'|'none',
-   *   gameOver: boolean,
-   *   startScreen: boolean,
-   *   obstacle: boolean,
-   *   _latencyMs?: number
-   * }>}
    */
   async analyze(base64Png) {
     if (!base64Png || typeof base64Png !== 'string') {
@@ -94,7 +119,6 @@ class VisionAnalyzer {
       generationConfig: {
         temperature: 0,
         maxOutputTokens: 128,
-        // Ask Gemini directly for JSON when the model supports it.
         responseMimeType: 'application/json',
       },
     };
@@ -108,9 +132,23 @@ class VisionAnalyzer {
       });
       const elapsed = Date.now() - start;
       const text = this._extractText(res.data);
+
+      if (this.debug) {
+        console.log(`[vision] DEBUG raw (${elapsed}ms): ${text.slice(0, 300)}`);
+      }
+
       const parsed = this._parseJson(text);
       const decision = this._normalize(parsed);
       decision._latencyMs = elapsed;
+      decision._raw = text;
+
+      if (this.debug) {
+        console.log(
+          `[vision] DEBUG parsed: bestMove=${decision.bestMove} ` +
+            `obstacle=${decision.obstacle} startScreen=${decision.startScreen} ` +
+            `gameOver=${decision.gameOver}`
+        );
+      }
       return decision;
     } catch (err) {
       logError(
@@ -123,14 +161,12 @@ class VisionAnalyzer {
             )
           : err
       );
-      // Per spec: on error, return the safe default and keep the loop going.
       return { ...SAFE_DEFAULT };
     }
   }
 
   // ---- helpers ----------------------------------------------------
 
-  /** Pull the first text part out of a Gemini response. */
   _extractText(data) {
     try {
       const cand = data && data.candidates && data.candidates[0];
@@ -143,9 +179,6 @@ class VisionAnalyzer {
     }
   }
 
-  /**
-   * Strip ```json fences / surrounding prose and parse JSON.
-   */
   _parseJson(text) {
     if (!text) return null;
     let cleaned = text.trim();
@@ -166,7 +199,10 @@ class VisionAnalyzer {
     try {
       return JSON.parse(cleaned);
     } catch (err) {
-      logError('vision.parseJson', new Error(`${err.message} :: ${text.slice(0, 200)}`));
+      logError(
+        'vision.parseJson',
+        new Error(`${err.message} :: ${text.slice(0, 200)}`)
+      );
       return null;
     }
   }
@@ -181,7 +217,7 @@ class VisionAnalyzer {
     };
 
     const moves = ['left', 'right', 'jump', 'roll', 'none'];
-    const move = String(raw.bestMove || '').toLowerCase();
+    const move = String(raw.bestMove || '').toLowerCase().trim();
 
     return {
       bestMove: moves.includes(move) ? move : 'none',

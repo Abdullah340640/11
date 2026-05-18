@@ -1,6 +1,8 @@
 node_modules/
 .env
 errors.log
+debug.png
+debug-*.png
 logs/
 screenshots/
 *.log

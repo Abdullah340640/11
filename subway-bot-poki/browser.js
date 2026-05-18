@@ -5,18 +5,23 @@
  * Subway Surfers (https://poki.com/en/g/subway-surfers).
  *
  * Poki specifics:
- *   - The game runs inside a nested <iframe> (sometimes two levels
- *     deep behind a "Play" wrapper).
- *   - We dispatch synthetic KeyboardEvents inside the iframe's
- *     document because the focused canvas listens to those events
- *     directly.
- *   - We click into the iframe area first to make sure it owns
- *     keyboard focus before we start spamming keys.
+ *   - The game runs inside one or more nested <iframe>s. We resolve
+ *     the deepest frame whose document contains a <canvas>.
+ *   - We dispatch synthetic KeyboardEvents inside that iframe's
+ *     document because the canvas listens to those events directly.
+ *   - getScreenshot() crops the screenshot to the bounding box of
+ *     the canvas itself so Gemini sees the actual game and not the
+ *     surrounding Poki page (banners, sidebar, ads, etc.).
+ *   - Optional debug mode dumps the most recent screenshot to
+ *     `debug.png` every N frames so a human can verify what the
+ *     vision model is seeing.
  * --------------------------------------------------------------
  */
 
 'use strict';
 
+const fs = require('fs');
+const path = require('path');
 const { chromium } = require('playwright');
 const { logError } = require('./errors');
 
@@ -24,10 +29,6 @@ const { logError } = require('./errors');
 // Helpers
 // ------------------------------------------------------------------
 
-/**
- * Map our high-level key names to a (key, code) pair compatible with
- * the KeyboardEvent constructor inside the page.
- */
 const KEY_MAP = Object.freeze({
   ArrowLeft:  { key: 'ArrowLeft',  code: 'ArrowLeft',  keyCode: 37 },
   ArrowRight: { key: 'ArrowRight', code: 'ArrowRight', keyCode: 39 },
@@ -49,13 +50,22 @@ class BrowserController {
     this.width = options.width || 1280;
     this.height = options.height || 720;
 
+    // Debug toggles. When DEBUG is on, every Nth screenshot is also
+    // written to `debug.png` next to this file.
+    this.debug = options.debug ?? (process.env.DEBUG === 'true');
+    this.debugEveryNFrames = parseInt(
+      options.debugEveryNFrames || process.env.DEBUG_EVERY_N_FRAMES || '10',
+      10
+    );
+    this.debugPath = options.debugPath || path.join(__dirname, 'debug.png');
+    this._screenshotCount = 0;
+
     this.browser = null;
     this.context = null;
     this.page = null;
 
     // The Frame object that actually contains the game canvas. We
-    // re-resolve this lazily because Poki sometimes swaps iframes
-    // when it shows ads.
+    // re-resolve this lazily because Poki sometimes swaps iframes.
     this._gameFrame = null;
   }
 
@@ -64,7 +74,9 @@ class BrowserController {
    * iframe is ready.
    */
   async start() {
-    console.log(`[browser] launching chromium (headless=${this.headless})`);
+    console.log(
+      `[browser] launching chromium (headless=${this.headless}, debug=${this.debug})`
+    );
 
     this.browser = await chromium.launch({
       headless: this.headless,
@@ -119,8 +131,7 @@ class BrowserController {
       console.warn(`[browser] navigation warning: ${err.message}`);
     }
 
-    // Best-effort cookie / consent dismissal. These selectors may vary
-    // by region, so failures are non-fatal.
+    // Best-effort cookie / consent dismissal.
     await this._dismissOverlays();
 
     // Resolve the game iframe and click into it so it owns keyboard focus.
@@ -157,28 +168,49 @@ class BrowserController {
   /**
    * Locate the iframe that hosts the game canvas. Poki sometimes
    * nests an outer "play" iframe + an inner game iframe, so we look
-   * recursively for the deepest frame that contains a <canvas>.
+   * recursively for a frame that contains a meaningful <canvas>.
+   *
+   * "Meaningful" = canvas with non-zero dimensions, to avoid picking
+   * up tiny tracking-pixel canvases.
    *
    * @param {object} [opts]
-   * @param {number} [opts.retries=30]   Attempts before giving up.
+   * @param {number} [opts.retries=30]
    * @param {number} [opts.intervalMs=1000]
    */
   async resolveGameFrame({ retries = 30, intervalMs = 1000 } = {}) {
     for (let attempt = 1; attempt <= retries; attempt++) {
       try {
         const frames = this.page.frames();
-        // Prefer frames that contain a canvas element.
+        let bestFrame = null;
+        let bestArea = 0;
         for (const frame of frames) {
-          const hasCanvas = await frame
-            .evaluate(() => !!document.querySelector('canvas'))
-            .catch(() => false);
-          if (hasCanvas) {
-            this._gameFrame = frame;
-            console.log(`[browser] game iframe ready (url=${frame.url()})`);
-            return frame;
+          const area = await frame
+            .evaluate(() => {
+              const canvases = Array.from(document.querySelectorAll('canvas'));
+              if (!canvases.length) return 0;
+              return canvases.reduce((max, c) => {
+                const r = c.getBoundingClientRect();
+                return Math.max(max, r.width * r.height);
+              }, 0);
+            })
+            .catch(() => 0);
+          if (area > bestArea) {
+            bestArea = area;
+            bestFrame = frame;
           }
         }
-      } catch (err) {
+        // 50_000 px^2 ~ a 224x224 canvas. Anything smaller is almost
+        // certainly an analytics / placeholder canvas.
+        if (bestFrame && bestArea > 50_000) {
+          this._gameFrame = bestFrame;
+          console.log(
+            `[browser] game iframe ready (url=${bestFrame.url()}, canvas=${Math.round(
+              Math.sqrt(bestArea)
+            )}px)`
+          );
+          return bestFrame;
+        }
+      } catch {
         // page may not be ready yet
       }
       if (attempt === 1) {
@@ -187,31 +219,37 @@ class BrowserController {
       await sleep(intervalMs);
     }
 
-    console.warn('[browser] could not find a frame with <canvas>; using main page');
+    console.warn('[browser] could not find a frame with a real <canvas>; using main page');
     this._gameFrame = this.page.mainFrame();
     return this._gameFrame;
   }
 
   /**
-   * Click the center of the game iframe so it captures keyboard input.
+   * Click the center of the game canvas (or iframe) so it captures
+   * keyboard input. This also acts as a "user gesture", which many
+   * HTML5 games (Subway Surfers included) require before they react
+   * to keys at all.
    */
   async focusGame() {
     try {
-      // Try locating the canvas (or the iframe element itself) and clicking it.
-      const iframeHandle = await this.page
-        .$('iframe')
-        .catch(() => null);
+      const box = await this._canvasViewportBox();
+      if (box) {
+        await this.page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+        return;
+      }
+      // Fallback: click iframe element center.
+      const iframeHandle = await this.page.$('iframe').catch(() => null);
       if (iframeHandle) {
-        const box = await iframeHandle.boundingBox().catch(() => null);
-        if (box) {
+        const ibox = await iframeHandle.boundingBox().catch(() => null);
+        if (ibox) {
           await this.page.mouse.click(
-            box.x + box.width / 2,
-            box.y + box.height / 2
+            ibox.x + ibox.width / 2,
+            ibox.y + ibox.height / 2
           );
           return;
         }
       }
-      // Fallback: click viewport center.
+      // Last resort: viewport center.
       await this.page.mouse.click(this.width / 2, this.height / 2);
     } catch (err) {
       logError('browser.focusGame', err);
@@ -221,31 +259,129 @@ class BrowserController {
   // ---- Public API ---------------------------------------------------
 
   /**
-   * Capture a full-page screenshot of the current viewport and return
-   * it as base64 PNG (no `data:` prefix). The screenshot intentionally
-   * covers the entire page so the iframe contents are included.
+   * Capture a screenshot of the actual game canvas (cropped to its
+   * bounding box in the page viewport) and return it as base64 PNG.
    *
-   * @returns {Promise<string>} base64 PNG
+   * Falls back to a full-viewport screenshot if the canvas can't be
+   * located.
+   *
+   * @returns {Promise<string>} base64 PNG (no data: prefix)
    */
   async getScreenshot() {
     if (!this.page || this.page.isClosed()) {
       throw new Error('browser page is not available');
     }
-    const buf = await this.page.screenshot({
-      type: 'png',
-      fullPage: false, // viewport is enough; the iframe is in-viewport
-      timeout: 8_000,
-    });
+
+    const clip = await this._canvasViewportBox();
+    let buf;
+    try {
+      buf = await this.page.screenshot({
+        type: 'png',
+        timeout: 8_000,
+        ...(clip ? { clip } : { fullPage: false }),
+      });
+    } catch (err) {
+      // Sometimes the clip rect goes off-screen (e.g. ad pushed the
+      // canvas down). Retry with an unclipped viewport screenshot.
+      logError('browser.getScreenshot.clip', err);
+      buf = await this.page.screenshot({
+        type: 'png',
+        fullPage: false,
+        timeout: 8_000,
+      });
+    }
+
+    // Optional debug dump.
+    this._screenshotCount += 1;
+    if (this.debug && this._screenshotCount % this.debugEveryNFrames === 0) {
+      try {
+        fs.writeFileSync(this.debugPath, buf);
+        console.log(
+          `[browser] DEBUG saved screenshot #${this._screenshotCount} -> ${this.debugPath}`
+        );
+      } catch (err) {
+        logError('browser.getScreenshot.debugWrite', err);
+      }
+    }
+
     return buf.toString('base64');
   }
 
   /**
-   * Dispatch a synthetic KeyboardEvent (keydown + keyup) inside the
-   * game iframe's document. Using dispatchEvent rather than the
-   * Playwright keyboard ensures the iframe receives the event even
-   * if focus has drifted.
+   * Compute the bounding box of the largest visible <canvas> in the
+   * resolved game frame, expressed in **page viewport** coordinates
+   * (i.e. ready to pass to page.screenshot({ clip })).
    *
-   * @param {string} key  One of ArrowLeft|ArrowRight|ArrowUp|ArrowDown|Space
+   * Returns null if we can't find one.
+   */
+  async _canvasViewportBox() {
+    if (!this._gameFrame || this._gameFrame.isDetached()) return null;
+
+    try {
+      // 1. Get the canvas rect inside its own document.
+      const canvasRect = await this._gameFrame
+        .evaluate(() => {
+          const canvases = Array.from(document.querySelectorAll('canvas'));
+          if (!canvases.length) return null;
+          let best = null;
+          let bestArea = 0;
+          for (const c of canvases) {
+            const r = c.getBoundingClientRect();
+            const a = r.width * r.height;
+            if (a > bestArea) {
+              bestArea = a;
+              best = { x: r.x, y: r.y, width: r.width, height: r.height };
+            }
+          }
+          return best;
+        })
+        .catch(() => null);
+
+      if (!canvasRect || canvasRect.width < 50 || canvasRect.height < 50) {
+        return null;
+      }
+
+      // 2. Translate the canvas rect through every parent frame back to
+      //    the top-level page so the screenshot clip is in page coords.
+      let xOffset = 0;
+      let yOffset = 0;
+      let frame = this._gameFrame;
+      while (frame.parentFrame()) {
+        const parent = frame.parentFrame();
+        const handle = await frame.frameElement().catch(() => null);
+        if (!handle) break;
+        const box = await handle.boundingBox().catch(() => null);
+        if (!box) break;
+        xOffset += box.x;
+        yOffset += box.y;
+        frame = parent;
+      }
+
+      const clip = {
+        x: Math.max(0, Math.round(canvasRect.x + xOffset)),
+        y: Math.max(0, Math.round(canvasRect.y + yOffset)),
+        width: Math.round(canvasRect.width),
+        height: Math.round(canvasRect.height),
+      };
+
+      // Keep the clip inside the viewport.
+      if (clip.x + clip.width > this.width) clip.width = this.width - clip.x;
+      if (clip.y + clip.height > this.height) clip.height = this.height - clip.y;
+      if (clip.width < 50 || clip.height < 50) return null;
+
+      return clip;
+    } catch (err) {
+      logError('browser.canvasViewportBox', err);
+      return null;
+    }
+  }
+
+  /**
+   * Dispatch a synthetic KeyboardEvent (keydown + keyup) inside the
+   * game iframe's document. Also uses Playwright's keyboard as a
+   * belt-and-suspenders fallback.
+   *
+   * @param {string} key  ArrowLeft|ArrowRight|ArrowUp|ArrowDown|Space
    */
   async pressKey(key) {
     const def = KEY_MAP[key];
@@ -253,20 +389,14 @@ class BrowserController {
       throw new Error(`pressKey: unknown key "${key}"`);
     }
 
-    // Make sure we still have a usable game frame.
     if (!this._gameFrame || this._gameFrame.isDetached()) {
       await this.resolveGameFrame({ retries: 5, intervalMs: 500 });
     }
     const frame = this._gameFrame || this.page.mainFrame();
 
-    // Dispatch into the iframe's document AND also use Playwright's
-    // own keyboard as a belt-and-suspenders fallback. This works for
-    // games that listen on either window or document, with or without
-    // the canvas being focused.
     try {
       await frame.evaluate(
         ({ key, code, keyCode }) => {
-          const target = document;
           const opts = {
             key,
             code,
@@ -276,8 +406,12 @@ class BrowserController {
             cancelable: true,
             composed: true,
           };
-          target.dispatchEvent(new KeyboardEvent('keydown', opts));
-          target.dispatchEvent(new KeyboardEvent('keyup', opts));
+          // Dispatch on document AND window so games listening on
+          // either receive it.
+          document.dispatchEvent(new KeyboardEvent('keydown', opts));
+          window.dispatchEvent(new KeyboardEvent('keydown', opts));
+          document.dispatchEvent(new KeyboardEvent('keyup', opts));
+          window.dispatchEvent(new KeyboardEvent('keyup', opts));
         },
         def
       );
@@ -288,17 +422,23 @@ class BrowserController {
     try {
       await this.page.keyboard.press(def.code);
     } catch (err) {
-      // Page may have been closed mid-press; let the main loop handle it.
       logError('browser.pressKey.playwright', err);
     }
   }
 
   /**
-   * Click the center of the game area. Useful for waking up the iframe
-   * after an ad or for triggering Poki's "Play" overlay.
+   * Click the center of the game canvas. Useful as a "user gesture"
+   * to trigger Poki's "Play" overlay or to wake the iframe up after
+   * an ad. Subway Surfers in particular often won't react to keys
+   * until you've clicked into the canvas at least once.
    */
   async clickCenter() {
     try {
+      const box = await this._canvasViewportBox();
+      if (box) {
+        await this.page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+        return;
+      }
       await this.page.mouse.click(this.width / 2, this.height / 2);
     } catch (err) {
       logError('browser.clickCenter', err);
@@ -329,7 +469,6 @@ class BrowserController {
     this._gameFrame = null;
   }
 
-  // Expose the resolved frame for any caller that wants direct access.
   get gameFrame() {
     return this._gameFrame;
   }
