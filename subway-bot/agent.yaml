@@ -1,0 +1,95 @@
+# =============================================================
+# Kiro Agent Configuration
+# Subway Surfers autonomous browser-bot.
+#
+# This file describes the agent for the Kiro (AWS) runtime so it
+# can be discovered, supervised, and scheduled. The Node.js entry
+# point is `main.js`.
+# =============================================================
+
+agent:
+  name: subway-surfers-bot
+  version: 1.0.0
+  description: >
+    An autonomous browser agent that plays Subway Surfers at
+    https://subway-surfers.cc/ by combining Playwright with Claude
+    Vision for real-time decisions.
+  owner: kiro
+  language: node
+  entrypoint: main.js
+  runtime:
+    node_version: ">=18"
+    install: "npm install && npx playwright install chromium"
+    start: "node main.js"
+
+# ---- Tools the agent depends on -------------------------------
+tools:
+  - name: browser_control
+    type: playwright
+    description: Launches Chromium and routes keyboard input to the game.
+    module: ./browser.js
+    actions:
+      - pressLeft
+      - pressRight
+      - pressUp        # jump
+      - pressDown      # roll
+      - pressSpace
+      - screenshot
+      - clickCenter
+      - reload
+
+  - name: vision_analysis
+    type: anthropic_vision
+    description: Sends screenshots to Claude and returns a decision JSON.
+    module: ./vision.js
+    model: ${env:CLAUDE_MODEL:-claude-sonnet-4-20250514}
+
+  - name: keyboard_input
+    type: synthetic_keyboard
+    description: Maps decisions to keyboard actions with human-like delay.
+    module: ./engine.js
+
+# ---- Loop / runtime parameters --------------------------------
+loop:
+  interval_ms: 150          # how often to capture + analyze
+  max_session_minutes: 30   # stop after 30 minutes (0 = unlimited)
+  auto_restart_on_game_over: true
+  game_over_wait_ms: 2000
+
+# ---- Environment variables ------------------------------------
+env:
+  required:
+    - ANTHROPIC_API_KEY
+  optional:
+    - CLAUDE_MODEL
+    - GAME_URL
+    - HEADLESS
+    - LOOP_INTERVAL_MS
+    - MAX_SESSION_MINUTES
+    - LOG_LEVEL
+
+# ---- Observability --------------------------------------------
+telemetry:
+  log_level: ${env:LOG_LEVEL:-info}
+  metrics:
+    - total_actions
+    - actions_by_type
+    - game_over_count
+    - avg_response_ms
+    - avg_vision_ms
+    - frames_processed
+    - errors
+
+# ---- Lifecycle ------------------------------------------------
+lifecycle:
+  on_start:
+    - launch_browser
+    - navigate_to_game
+    - wait_for_canvas
+  on_game_over:
+    - wait: 2000
+    - click_center
+    - press_space
+  on_stop:
+    - close_browser
+    - flush_stats
