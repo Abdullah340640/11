@@ -1,0 +1,1213 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE html>
+<html b:css='false' b:defaultwidgetversion='2' b:layoutsVersion='3' b:templateUrl='indie.xml' b:templateVersion='1.3.0' b:version='2' class='v2' expr:dir='data:blog.languageDirection' expr:lang='data:blog.locale' xmlns='http://www.w3.org/1999/xhtml' xmlns:b='http://www.google.com/2005/gml/b' xmlns:data='http://www.google.com/2005/gml/data' xmlns:expr='http://www.google.com/2005/gml/expr'>
+<head>
+  <b:include data='blog' name='all-head-content'/>
+
+  <!-- Title -->
+  <b:if cond='data:view.isHomepage'>
+    <title><data:blog.title/></title>
+  <b:else/>
+    <title><data:blog.pageName/> | <data:blog.title/></title>
+  </b:if>
+
+  <!-- Meta Description -->
+  <b:if cond='data:view.description'>
+    <meta expr:content='data:view.description' name='description'/>
+  <b:else/>
+    <b:if cond='data:view.isPost'>
+      <meta expr:content='data:post.snippet snippet { length: 155 }' name='description'/>
+    <b:else/>
+      <meta expr:content='data:blog.metaDescription ?: data:blog.title' name='description'/>
+    </b:if>
+  </b:if>
+
+  <!-- Canonical -->
+  <link expr:href='data:blog.canonicalUrl' rel='canonical'/>
+
+  <!-- Open Graph -->
+  <meta expr:content='data:blog.title' property='og:site_name'/>
+  <meta expr:content='data:blog.pageTitle' property='og:title'/>
+  <meta expr:content='data:blog.canonicalUrl' property='og:url'/>
+  <b:if cond='data:view.isPost'>
+    <meta content='article' property='og:type'/>
+    <meta expr:content='data:post.snippet snippet { length: 155 }' property='og:description'/>
+    <b:if cond='data:post.featuredImage'>
+      <meta expr:content='resizeImage(data:post.featuredImage, 1200, &quot;1200:630&quot;)' property='og:image'/>
+      <meta content='1200' property='og:image:width'/>
+      <meta content='630' property='og:image:height'/>
+    <b:elseif cond='data:post.firstImageUrl'/>
+      <meta expr:content='data:post.firstImageUrl' property='og:image'/>
+    </b:if>
+  <b:else/>
+    <meta content='website' property='og:type'/>
+    <meta expr:content='data:blog.metaDescription ?: data:blog.title' property='og:description'/>
+  </b:if>
+
+  <!-- Twitter Card -->
+  <meta content='summary_large_image' name='twitter:card'/>
+  <meta expr:content='data:blog.pageTitle' name='twitter:title'/>
+  <b:if cond='data:view.isPost'>
+    <meta expr:content='data:post.snippet snippet { length: 155 }' name='twitter:description'/>
+    <b:if cond='data:post.featuredImage'>
+      <meta expr:content='resizeImage(data:post.featuredImage, 1200, &quot;1200:630&quot;)' name='twitter:image'/>
+    </b:if>
+  </b:if>
+
+  <!-- Schema.org JSON-LD -->
+  <b:if cond='data:view.isPost'>
+    <script type='application/ld+json'>{
+      "@context": "https://schema.org",
+      "@type": "Article",
+      "headline": "<data:post.title.jsonEscaped/>",
+      "image": "<b:eval expr='data:post.featuredImage ?: data:post.firstImageUrl ?: data:blog.postImageUrl'/>",
+      "datePublished": "<data:post.date.iso8601/>",
+      "dateModified": "<data:post.lastUpdated.iso8601/>",
+      "author": {"@type": "Person", "name": "<data:post.author.jsonEscaped/>"},
+      "publisher": {"@type": "Organization", "name": "<data:blog.title.jsonEscaped/>"},
+      "mainEntityOfPage": "<data:post.url.canonical/>"
+    }</script>
+  <b:else/>
+    <script type='application/ld+json'>{
+      "@context": "https://schema.org",
+      "@type": "WebSite",
+      "name": "<data:blog.title.jsonEscaped/>",
+      "url": "<data:blog.homepageUrl.canonical/>",
+      "potentialAction": {
+        "@type": "SearchAction",
+        "target": "<data:blog.searchUrl/>?q={search_term_string}",
+        "query-input": "required name=search_term_string"
+      }
+    }</script>
+  </b:if>
+
+  <!-- Google Fonts -->
+  <link href='https://fonts.googleapis.com' rel='preconnect'/>
+  <link crossorigin='anonymous' href='https://fonts.gstatic.com' rel='preconnect'/>
+  <link href='https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700;800&amp;family=Lato:wght@300;400;700&amp;display=swap' rel='stylesheet'/>
+
+  <!-- Favicon (uses Blogger Settings favicon by default; replace href if desired) -->
+  <b:if cond='data:blog.blogspotFaviconUrl'>
+    <link expr:href='data:blog.blogspotFaviconUrl' rel='icon' type='image/x-icon'/>
+  </b:if>
+
+  <!-- Google Analytics (replace G-XXXXXXX with your ID) -->
+  <!-- <script async='async' src='https://www.googletagmanager.com/gtag/js?id=G-XXXXXXX'/>
+  <script>
+    //<![CDATA[
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+    gtag('config', 'G-XXXXXXX');
+    //]]>
+  </script> -->
+
+  <b:skin version='1.1.0'><![CDATA[
+/*
+Variable definitions for Blogger Theme Designer
+====================
+<Group description="Colors" selector="body">
+  <Variable name="body.background" description="Page Background" type="color" default="#FFFFFF" value="#FFFFFF"/>
+  <Variable name="body.text.color" description="Body Text" type="color" default="#222222" value="#222222"/>
+  <Variable name="link.color" description="Accent / Link" type="color" default="#2D5016" value="#2D5016"/>
+  <Variable name="link.hover.color" description="Link Hover" type="color" default="#3d6b1f" value="#3d6b1f"/>
+  <Variable name="border.color" description="Borders" type="color" default="#E8E8E8" value="#E8E8E8"/>
+  <Variable name="sidebar.bg" description="Sidebar Background" type="color" default="#FAFAF8" value="#FAFAF8"/>
+  <Variable name="footer.bg" description="Footer Background" type="color" default="#1c1c1c" value="#1c1c1c"/>
+</Group>
+*/
+
+/* ---------- Root Tokens ---------- */
+:root {
+  --bg: #FFFFFF;
+  --text: #222222;
+  --accent: #2D5016;
+  --accent-hover: #3d6b1f;
+  --terracotta: #B85C38;
+  --border: #E8E8E8;
+  --sidebar-bg: #FAFAF8;
+  --muted: #888888;
+  --footer-bg: #1c1c1c;
+  --pinterest: #E60023;
+}
+
+* { box-sizing: border-box; }
+html, body { margin:0; padding:0; }
+html { scroll-behavior: smooth; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Lato', 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 16px;
+  line-height: 1.7;
+  font-weight: 400;
+  -webkit-font-smoothing: antialiased;
+}
+img { max-width: 100%; height: auto; display: block; }
+a { color: var(--accent); text-decoration: none; transition: color .2s ease; }
+a:hover { color: var(--accent-hover); }
+h1,h2,h3,h4,h5 { font-family: 'Playfair Display', Georgia, serif; font-weight: 700; color: var(--text); margin: 0 0 .5em; line-height: 1.3; }
+p { margin: 0 0 1em; max-width: 70ch; }
+.post-body p { max-width: none; }
+
+.container { max-width: 1200px; margin: 0 auto; padding: 0 20px; }
+@media (min-width: 768px) { .container { padding: 0 40px; } }
+
+/* ---------- Header ---------- */
+.site-header {
+  position: sticky; top: 0; z-index: 100;
+  background: #fff;
+  border-bottom: 1px solid var(--border);
+}
+.header-inner {
+  display: flex; flex-direction: column; align-items: center;
+  padding: 18px 0 8px;
+  position: relative;
+}
+.site-logo { text-align: center; margin-bottom: 12px; }
+.site-logo img { max-height: 60px; margin: 0 auto; }
+.site-logo a {
+  font-family: 'Playfair Display', serif;
+  font-size: 28px; font-weight: 700;
+  color: var(--text); letter-spacing: .5px;
+}
+
+/* Nav */
+.main-nav { width: 100%; }
+.nav-list {
+  list-style: none; display: flex; justify-content: center; align-items: center;
+  gap: 32px; margin: 0; padding: 8px 0; flex-wrap: wrap;
+}
+.nav-list > li { position: relative; }
+.nav-list > li > a {
+  color: var(--text); text-transform: uppercase;
+  font-size: 12.5px; letter-spacing: 1.5px; font-weight: 700;
+  padding: 12px 0; display: inline-block;
+}
+.nav-list > li > a:hover, .nav-list > li.active > a { color: var(--accent); }
+.nav-list > li.active > a { border-bottom: 2px solid var(--accent); }
+.nav-list > li.has-dropdown > a::after { content: " \25BE"; font-size: 10px; opacity: .6; }
+
+.dropdown {
+  position: absolute; top: 100%; left: 50%; transform: translateX(-50%);
+  background: #fff; border: 1px solid var(--border);
+  box-shadow: 0 14px 32px rgba(0,0,0,.08);
+  min-width: 280px; padding: 18px 22px;
+  display: none; z-index: 50; border-radius: 4px;
+}
+.dropdown.wide { min-width: 460px; }
+.dropdown.wide .dropdown-grid { columns: 2; column-gap: 24px; }
+.dropdown a {
+  display: block; padding: 7px 0; color: var(--text);
+  font-size: 12.5px; text-transform: uppercase; letter-spacing: 1px;
+  break-inside: avoid;
+}
+.dropdown a:hover { color: var(--accent); }
+.nav-list > li:hover .dropdown,
+.nav-list > li.open .dropdown { display: block; }
+
+/* Search inline */
+.nav-search {
+  position: absolute; right: 20px; top: 22px;
+  display: flex; align-items: center; gap: 6px;
+}
+.nav-search input {
+  border: 1px solid var(--border); padding: 6px 10px;
+  font-size: 13px; width: 0; opacity: 0; transition: width .25s ease, opacity .2s ease;
+  background: #fff;
+}
+.nav-search.expanded input { width: 180px; opacity: 1; }
+.nav-search button {
+  background: transparent; color: var(--text); border: 0;
+  padding: 6px 8px; cursor: pointer; font-size: 16px;
+}
+
+/* Hamburger */
+.hamburger {
+  display: none; background: none; border: 0; cursor: pointer;
+  font-size: 24px; position: absolute; top: 22px; left: 16px; color: var(--text);
+}
+
+/* ---------- Layout ---------- */
+.layout { display: grid; grid-template-columns: 1fr; gap: 40px; padding: 40px 0; }
+@media (min-width: 992px) {
+  .layout { grid-template-columns: minmax(0, 7fr) minmax(0, 3fr); gap: 50px; }
+}
+.main-content { min-width: 0; }
+.sidebar { background: var(--sidebar-bg); padding: 26px 22px; border-radius: 4px; align-self: start; }
+
+/* ---------- Sidebar Widgets ---------- */
+.widget { margin-bottom: 36px; }
+.widget:last-child { margin-bottom: 0; }
+.widget h2, .widget h3, .widget .title {
+  font-family: 'Playfair Display', serif; font-size: 17px; font-weight: 700;
+  text-transform: uppercase; letter-spacing: 1.2px;
+  padding-bottom: 8px; border-bottom: 2px solid var(--text);
+  margin: 0 0 16px; text-align: left;
+}
+
+/* About widget */
+.about-widget { text-align: center; }
+.about-widget img {
+  width: 140px; height: 140px; object-fit: cover; border-radius: 50%;
+  margin: 0 auto 14px; border: 3px solid #fff; box-shadow: 0 2px 10px rgba(0,0,0,.06);
+}
+.about-widget .greet { font-family: 'Playfair Display', serif; font-size: 22px; margin-bottom: 8px; }
+.about-widget p { font-size: 14px; color: #555; margin-bottom: 10px; max-width: none; }
+.about-widget .more-link {
+  display: inline-block; margin-top: 6px; color: var(--accent);
+  text-transform: uppercase; font-size: 11.5px; letter-spacing: 1.5px; font-weight: 700;
+  border-bottom: 1px solid var(--accent);
+}
+
+/* Search widget */
+.search-widget input {
+  width: 100%; padding: 11px 12px; border: 1px solid var(--border);
+  font-size: 14px; outline: none; background: #fff;
+}
+.search-widget input:focus { border-color: var(--accent); }
+.search-widget button {
+  width: 100%; margin-top: 8px; background: var(--accent); color: #fff;
+  border: 0; padding: 11px; cursor: pointer;
+  text-transform: uppercase; letter-spacing: 1px; font-size: 12px; font-weight: 700;
+}
+.search-widget button:hover { background: var(--accent-hover); }
+
+/* Popular */
+.popular-list { list-style: none; padding: 0; margin: 0; }
+.popular-list li {
+  display: flex; gap: 12px; align-items: flex-start;
+  padding: 12px 0; border-bottom: 1px solid var(--border);
+}
+.popular-list li:last-child { border-bottom: 0; }
+.popular-list img { width: 60px; height: 60px; object-fit: cover; flex-shrink: 0; }
+.popular-list a { color: var(--text); font-size: 13.5px; line-height: 1.45; font-weight: 600; }
+.popular-list a:hover { color: var(--accent); }
+
+/* Labels */
+.label-list { list-style: none; padding: 0; margin: 0; }
+.label-list li {
+  padding: 10px 0; border-bottom: 1px solid var(--border);
+  display: flex; justify-content: space-between; align-items: center;
+}
+.label-list a { color: var(--text); font-size: 13px; text-transform: uppercase; letter-spacing: .8px; font-weight: 600; }
+.label-list .count { color: var(--muted); font-size: 12px; }
+
+/* ---------- Homepage Curated Sections ---------- */
+.curated-section { margin-bottom: 60px; }
+.curated-section .sec-head { text-align: left; margin-bottom: 24px; }
+.curated-section h2 { font-size: 28px; margin: 0 0 8px; line-height: 1.2; }
+@media (max-width: 767px) { .curated-section h2 { font-size: 22px; } }
+.curated-section .sec-desc { color: #555; max-width: 720px; font-size: 15px; }
+.curated-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+.see-more { text-align: right; margin-top: 18px; }
+.see-more a {
+  color: var(--accent); font-weight: 700; text-transform: uppercase;
+  font-size: 12px; letter-spacing: 1.5px;
+}
+.see-more a:hover { color: var(--accent-hover); }
+
+/* ---------- Pin Card ---------- */
+.pin-card {
+  position: relative; overflow: hidden; background: #fff;
+  transition: box-shadow .25s ease, transform .25s ease;
+}
+.pin-card:hover { box-shadow: 0 10px 28px rgba(0,0,0,.08); }
+.pin-card .thumb-wrap { position: relative; overflow: hidden; aspect-ratio: 4 / 3; background: #eee; }
+.pin-card img.thumb {
+  width: 100%; height: 100%; object-fit: cover;
+  transition: transform .35s ease;
+}
+.pin-card:hover img.thumb { transform: scale(1.04); }
+.pin-card .card-title {
+  font-family: 'Playfair Display', serif; font-size: 15px; font-weight: 700;
+  line-height: 1.4; color: var(--text);
+  padding: 14px 4px 4px; text-align: left;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  max-width: none;
+}
+.pin-card a.card-link { color: var(--text); display: block; }
+.pin-card a.card-link:hover .card-title { color: var(--accent); }
+
+.pinterest-save-btn {
+  position: absolute; top: 10px; right: 10px;
+  background: var(--pinterest); color: #fff;
+  border-radius: 50%; width: 40px; height: 40px;
+  display: flex; align-items: center; justify-content: center;
+  opacity: 0; transition: opacity .2s ease, transform .2s ease;
+  z-index: 10; box-shadow: 0 2px 6px rgba(0,0,0,.25);
+  text-decoration: none;
+}
+.pin-card:hover .pinterest-save-btn,
+.featured-img:hover .pinterest-save-btn,
+.pin-image:hover .pinterest-save-btn { opacity: 1; }
+.pinterest-save-btn:hover { transform: scale(1.08); color: #fff; }
+.pinterest-save-btn svg { width: 18px; height: 18px; fill: currentColor; }
+
+/* Loading skeleton */
+.pin-skeleton { background: linear-gradient(90deg, #eee 0%, #f5f5f5 50%, #eee 100%); background-size: 200% 100%; animation: shimmer 1.4s infinite; }
+@keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+
+/* ---------- Post Page ---------- */
+.breadcrumb {
+  font-size: 12px; color: var(--muted);
+  text-transform: uppercase; letter-spacing: 1px; margin-bottom: 22px;
+}
+.breadcrumb a { color: var(--muted); }
+.breadcrumb a:hover { color: var(--accent); }
+.breadcrumb span.sep { margin: 0 6px; }
+
+.post-title { font-size: 40px; line-height: 1.2; margin-bottom: 12px; max-width: none; }
+@media (max-width: 767px) { .post-title { font-size: 28px; } }
+.post-meta { font-size: 13px; color: var(--muted); margin-bottom: 18px; }
+.post-meta .by { text-transform: uppercase; letter-spacing: 1px; }
+
+.post-share { display: flex; gap: 10px; margin: 16px 0 28px; }
+.post-share a {
+  width: 36px; height: 36px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  color: #fff;
+}
+.post-share a.pin { background: var(--pinterest); }
+.post-share a.fb { background: #1877F2; }
+.post-share a.tw { background: #000; }
+.post-share svg { width: 16px; height: 16px; fill: currentColor; }
+.post-share a:hover { opacity: .85; color: #fff; }
+
+.featured-img { position: relative; margin: 20px 0 30px; overflow: hidden; }
+.featured-img img { width: 100%; }
+
+.post-body { font-size: 17px; line-height: 1.85; color: #333; }
+.post-body h2, .post-body h3, .post-body h4 { color: var(--text); margin-top: 1.6em; }
+.post-body h2 { font-size: 28px; }
+.post-body h3 { font-size: 22px; }
+.post-body img { margin: 24px auto; }
+.post-body a { color: var(--accent); border-bottom: 1px solid rgba(45,80,22,.3); }
+.post-body a:hover { border-bottom-color: var(--accent); }
+.post-body blockquote {
+  margin: 24px 0; padding: 16px 22px;
+  border-left: 4px solid var(--accent);
+  background: var(--sidebar-bg); font-style: italic; font-size: 17px;
+}
+.post-body ul, .post-body ol { padding-left: 1.4em; }
+.post-body li { margin-bottom: .5em; }
+
+/* Wrap inline images for Pinterest button overlay */
+.pin-image { position: relative; display: block; }
+
+.related-posts { margin-top: 60px; padding-top: 30px; border-top: 1px solid var(--border); }
+.related-posts h3 {
+  font-size: 22px; text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 20px;
+}
+.related-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+
+/* ---------- Category / Archive Page ---------- */
+.archive-header { padding: 20px 0 30px; border-bottom: 1px solid var(--border); margin-bottom: 30px; }
+.archive-header h1 { font-size: 36px; margin-bottom: 8px; }
+@media (max-width: 767px) { .archive-header h1 { font-size: 26px; } }
+.archive-header p { color: #555; max-width: 720px; }
+.archive-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+
+.pagination { display: flex; justify-content: center; gap: 8px; margin: 50px 0 20px; flex-wrap: wrap; }
+.pagination a, .pagination span {
+  padding: 9px 14px; border: 1px solid var(--border); color: var(--text);
+  font-size: 14px; min-width: 40px; text-align: center;
+}
+.pagination a:hover { border-color: var(--accent); color: var(--accent); }
+.pagination .current { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+/* ---------- Footer ---------- */
+.site-footer { background: var(--footer-bg); color: #fff; padding: 50px 0 20px; margin-top: 60px; }
+.footer-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 30px; }
+.site-footer h4 {
+  color: #fff; font-family: 'Playfair Display', serif; font-size: 17px;
+  margin-bottom: 14px; text-transform: uppercase; letter-spacing: 1.2px;
+}
+.site-footer a { color: #ddd; font-size: 14px; }
+.site-footer a:hover { color: #fff; }
+.site-footer p { color: #bbb; font-size: 14px; max-width: none; }
+.site-footer ul { list-style: none; padding: 0; margin: 0; }
+.site-footer ul li { padding: 4px 0; }
+.social-icons { display: flex; gap: 12px; }
+.social-icons a {
+  width: 38px; height: 38px; border-radius: 50%;
+  background: rgba(255,255,255,.1); display: flex;
+  align-items: center; justify-content: center;
+}
+.social-icons a:hover { background: rgba(255,255,255,.2); }
+.social-icons svg { width: 18px; height: 18px; fill: #fff; }
+.footer-bottom {
+  display: flex; justify-content: space-between; align-items: center;
+  margin-top: 30px; padding-top: 20px;
+  border-top: 1px solid rgba(255,255,255,.15);
+  font-size: 13px; color: #aaa;
+}
+.back-top {
+  background: rgba(255,255,255,.1); color: #fff; padding: 8px 14px;
+  border: 0; cursor: pointer; font-size: 12px;
+  text-transform: uppercase; letter-spacing: 1px;
+}
+.back-top:hover { background: rgba(255,255,255,.2); }
+
+/* ---------- Responsive ---------- */
+@media (max-width: 991px) {
+  .curated-grid, .related-grid, .archive-grid { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 767px) {
+  .curated-grid, .related-grid, .archive-grid { grid-template-columns: 1fr; }
+  .footer-grid { grid-template-columns: 1fr; }
+  .footer-bottom { flex-direction: column; gap: 12px; }
+
+  .nav-list {
+    display: none; flex-direction: column; align-items: stretch; gap: 0;
+    padding: 60px 24px 24px; background: #fff;
+    position: fixed; top: 0; left: 0; width: 82%; max-width: 320px; height: 100vh;
+    z-index: 200; transform: translateX(-100%); transition: transform .3s ease;
+    box-shadow: 4px 0 20px rgba(0,0,0,.15); overflow-y: auto;
+  }
+  .nav-list.open { display: flex; transform: translateX(0); }
+  .nav-list > li { border-bottom: 1px solid var(--border); }
+  .nav-list > li > a { padding: 14px 0; }
+  .dropdown {
+    position: static; transform: none; box-shadow: none; border: 0;
+    padding: 0 0 10px 12px; min-width: 0;
+  }
+  .dropdown.wide .dropdown-grid { columns: 1; }
+  .nav-list > li:hover .dropdown { display: none; }
+  .nav-list > li.open .dropdown { display: block; }
+  .hamburger { display: block; }
+  .nav-search { right: 16px; }
+  .nav-search input { display: none; }
+
+  .pinterest-save-btn { opacity: 1; }
+
+  body.menu-open { overflow: hidden; }
+  body.menu-open::before {
+    content: ''; position: fixed; inset: 0; background: rgba(0,0,0,.4); z-index: 150;
+  }
+}
+
+/* Hide stray Blogger pager defaults */
+#blog-pager { display: none; }
+.blog-feeds, .feed-links { display: none; }
+.blogger-clickTrap { display: none !important; }
+  ]]></b:skin>
+
+  <b:template-skin><![CDATA[
+body { min-width: 0; max-width: 100%; }
+  ]]></b:template-skin>
+</head>
+
+<body>
+  <!-- Skip to content -->
+  <a class='skip-link' href='#main-content' style='position:absolute;left:-9999px;'>Skip to content</a>
+
+  <!-- HEADER -->
+  <header class='site-header'>
+    <div class='container'>
+      <div class='header-inner'>
+        <button aria-label='Open menu' class='hamburger' id='hamburger-btn' type='button'>&#9776;</button>
+
+        <div class='site-logo'>
+          <a expr:href='data:blog.homepageUrl'>
+            <b:section class='logo-section' id='header-logo' maxwidgets='1' showaddelement='no'>
+              <b:widget id='Header1' locked='true' title='Logo' type='Header' version='2' visible='true'>
+                <b:includable id='main'>
+                  <b:if cond='data:sourceUrl'>
+                    <img class='logo-img' expr:alt='data:title' expr:src='data:sourceUrl'/>
+                  <b:else/>
+                    <span class='logo-text'><data:title/></span>
+                  </b:if>
+                </b:includable>
+              </b:widget>
+            </b:section>
+          </a>
+        </div>
+
+        <nav class='main-nav' id='main-nav'>
+          <ul class='nav-list' id='nav-list'>
+            <li><a expr:href='data:blog.homepageUrl'>Home</a></li>
+
+            <li class='has-dropdown'>
+              <a href='#'>Home and Garden</a>
+              <div class='dropdown wide'>
+                <div class='dropdown-grid'>
+                  <a expr:href='data:blog.homepageUrl + &quot;search/label/Home Organization&quot;'>Home Organization</a>
+                  <a expr:href='data:blog.homepageUrl + &quot;search/label/Houseplants &amp; Care&quot;'>Houseplants &amp; Care</a>
+                  <a expr:href='data:blog.homepageUrl + &quot;search/label/Indoor Gardening&quot;'>Indoor Gardening</a>
+                  <a expr:href='data:blog.homepageUrl + &quot;search/label/Maintenance &amp; Care&quot;'>Maintenance &amp; Care</a>
+                  <a expr:href='data:blog.homepageUrl + &quot;search/label/Outdoor Landscaping&quot;'>Outdoor Landscaping</a>
+                  <a expr:href='data:blog.homepageUrl + &quot;search/label/Outdoor Living Spaces&quot;'>Outdoor Living Spaces</a>
+                  <a expr:href='data:blog.homepageUrl + &quot;search/label/Vegetable &amp; Herb Gardens&quot;'>Vegetable &amp; Herb Gardens</a>
+                </div>
+              </div>
+            </li>
+
+            <li class='has-dropdown'>
+              <a href='#'>Ideas by Rooms</a>
+              <div class='dropdown wide'>
+                <div class='dropdown-grid'>
+                  <a expr:href='data:blog.homepageUrl + &quot;search/label/Kitchen&quot;'>Kitchen</a>
+                  <a expr:href='data:blog.homepageUrl + &quot;search/label/Bedroom&quot;'>Bedroom</a>
+                  <a expr:href='data:blog.homepageUrl + &quot;search/label/Bathroom&quot;'>Bathroom</a>
+                  <a expr:href='data:blog.homepageUrl + &quot;search/label/Living Room&quot;'>Living Room</a>
+                  <a expr:href='data:blog.homepageUrl + &quot;search/label/Dining Room&quot;'>Dining Room</a>
+                  <a expr:href='data:blog.homepageUrl + &quot;search/label/Laundry Room&quot;'>Laundry Room</a>
+                  <a expr:href='data:blog.homepageUrl + &quot;search/label/Entryway &amp; Hallway&quot;'>Entryway &amp; Hallway</a>
+                  <a expr:href='data:blog.homepageUrl + &quot;search/label/Kids Room&quot;'>Kids Room</a>
+                  <a expr:href='data:blog.homepageUrl + &quot;search/label/Home Office&quot;'>Home Office</a>
+                </div>
+              </div>
+            </li>
+
+            <li class='has-dropdown'>
+              <a href='#'>Home Decor Ideas</a>
+              <div class='dropdown'>
+                <a expr:href='data:blog.homepageUrl + &quot;search/label/Interior Decor&quot;'>Interior Decor</a>
+                <a expr:href='data:blog.homepageUrl + &quot;search/label/Fireplace Ideas&quot;'>Fireplace Ideas</a>
+                <a expr:href='data:blog.homepageUrl + &quot;search/label/Trending Ideas&quot;'>Trending Ideas</a>
+                <a expr:href='data:blog.homepageUrl + &quot;search/label/Furniture &amp; Layout&quot;'>Furniture &amp; Layout</a>
+              </div>
+            </li>
+
+            <li><a expr:href='data:blog.homepageUrl + &quot;search/label/Blog&quot;'>Blog</a></li>
+          </ul>
+        </nav>
+
+        <form action='/search' class='nav-search' id='nav-search' method='get'>
+          <input aria-label='Search' name='q' placeholder='Search...' type='text'/>
+          <button aria-label='Toggle search' id='search-toggle' type='button'>&#128269;</button>
+        </form>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN -->
+  <div class='container' id='main-content'>
+    <div class='layout'>
+      <main class='main-content'>
+
+        <b:section class='main-blog' id='main-blog' maxwidgets='1' showaddelement='no'>
+          <b:widget id='Blog1' locked='true' title='Blog Posts' type='Blog' version='2' visible='true'>
+
+            <!-- ===== Includable: postCard (used in grids) ===== -->
+            <b:includable id='postCard' var='post'>
+              <article class='pin-card'>
+                <a class='card-link' expr:href='data:post.url'>
+                  <div class='thumb-wrap'>
+                    <b:if cond='data:post.featuredImage'>
+                      <img class='thumb' expr:alt='data:post.title' expr:src='resizeImage(data:post.featuredImage, 600, &quot;4:3&quot;)' loading='lazy'/>
+                    <b:elseif cond='data:post.firstImageUrl'/>
+                      <img class='thumb' expr:alt='data:post.title' expr:src='data:post.firstImageUrl' loading='lazy'/>
+                    <b:elseif cond='data:post.thumbnailUrl'/>
+                      <img class='thumb' expr:alt='data:post.title' expr:src='data:post.thumbnailUrl' loading='lazy'/>
+                    <b:else/>
+                      <div class='thumb pin-skeleton'/>
+                    </b:if>
+                    <a aria-label='Save to Pinterest' class='pinterest-save-btn' expr:data-href='&quot;https://pinterest.com/pin/create/button/?url=&quot; + data:post.url + &quot;&amp;media=&quot; + (data:post.featuredImage ?: data:post.firstImageUrl ?: &quot;&quot;) + &quot;&amp;description=&quot; + data:post.title' onclick='event.preventDefault(); event.stopPropagation(); window.open(this.getAttribute(&quot;data-href&quot;),&quot;_blank&quot;,&quot;noopener,width=750,height=550&quot;);' rel='noopener' tabindex='-1'>
+                      <svg viewBox='0 0 24 24' xmlns='http://www.w3.org/2000/svg'><path d='M12 0C5.373 0 0 5.373 0 12c0 5.084 3.163 9.426 7.627 11.174-.105-.949-.2-2.405.042-3.441.218-.937 1.407-5.965 1.407-5.965s-.359-.719-.359-1.782c0-1.668.967-2.914 2.171-2.914 1.023 0 1.518.769 1.518 1.69 0 1.029-.655 2.568-.994 3.995-.283 1.194.599 2.169 1.777 2.169 2.133 0 3.772-2.249 3.772-5.495 0-2.873-2.064-4.882-5.012-4.882-3.414 0-5.418 2.561-5.418 5.207 0 1.031.397 2.137.893 2.738a.36.36 0 01.083.345l-.333 1.36c-.053.22-.174.267-.402.161-1.499-.698-2.436-2.889-2.436-4.649 0-3.785 2.75-7.262 7.929-7.262 4.163 0 7.398 2.967 7.398 6.931 0 4.136-2.607 7.464-6.227 7.464-1.216 0-2.359-.631-2.75-1.378l-.748 2.853c-.271 1.043-1.002 2.35-1.492 3.146C9.57 23.812 10.763 24 12 24c6.627 0 12-5.373 12-12S18.627 0 12 0z'/></svg>
+                    </a>
+                  </div>
+                  <h3 class='card-title'><data:post.title/></h3>
+                </a>
+              </article>
+            </b:includable>
+
+            <!-- ===== Includable: post (single post page) ===== -->
+            <b:includable id='post' var='post'>
+              <nav class='breadcrumb'>
+                <a expr:href='data:blog.homepageUrl'>Home</a>
+                <b:loop index='i' values='data:post.labels' var='label'>
+                  <span class='sep'>&#8250;</span>
+                  <a expr:href='data:label.url'><data:label.name/></a>
+                </b:loop>
+                <span class='sep'>&#8250;</span>
+                <span class='current'><data:post.title/></span>
+              </nav>
+
+              <h1 class='post-title'><data:post.title/></h1>
+
+              <div class='post-meta'>
+                <span class='by'>By <data:post.author.name/></span>
+                <span class='dot'> &#183; </span>
+                <time expr:datetime='data:post.date.iso8601'><data:post.date/></time>
+              </div>
+
+              <div class='post-share'>
+                <a aria-label='Share on Pinterest' class='pin' expr:href='&quot;https://pinterest.com/pin/create/button/?url=&quot; + data:post.url + &quot;&amp;media=&quot; + (data:post.featuredImage ?: data:post.firstImageUrl ?: &quot;&quot;) + &quot;&amp;description=&quot; + data:post.title' rel='noopener' target='_blank'>
+                  <svg viewBox='0 0 24 24' xmlns='http://www.w3.org/2000/svg'><path d='M12 0C5.373 0 0 5.373 0 12c0 5.084 3.163 9.426 7.627 11.174-.105-.949-.2-2.405.042-3.441.218-.937 1.407-5.965 1.407-5.965s-.359-.719-.359-1.782c0-1.668.967-2.914 2.171-2.914 1.023 0 1.518.769 1.518 1.69 0 1.029-.655 2.568-.994 3.995-.283 1.194.599 2.169 1.777 2.169 2.133 0 3.772-2.249 3.772-5.495 0-2.873-2.064-4.882-5.012-4.882-3.414 0-5.418 2.561-5.418 5.207 0 1.031.397 2.137.893 2.738a.36.36 0 01.083.345l-.333 1.36c-.053.22-.174.267-.402.161-1.499-.698-2.436-2.889-2.436-4.649 0-3.785 2.75-7.262 7.929-7.262 4.163 0 7.398 2.967 7.398 6.931 0 4.136-2.607 7.464-6.227 7.464-1.216 0-2.359-.631-2.75-1.378l-.748 2.853c-.271 1.043-1.002 2.35-1.492 3.146C9.57 23.812 10.763 24 12 24c6.627 0 12-5.373 12-12S18.627 0 12 0z'/></svg>
+                </a>
+                <a aria-label='Share on Facebook' class='fb' expr:href='&quot;https://www.facebook.com/sharer/sharer.php?u=&quot; + data:post.url' rel='noopener' target='_blank'>
+                  <svg viewBox='0 0 24 24' xmlns='http://www.w3.org/2000/svg'><path d='M22.675 0h-21.35C.595 0 0 .593 0 1.326v21.348C0 23.406.595 24 1.325 24h11.495v-9.294H9.692v-3.622h3.128V8.413c0-3.099 1.893-4.788 4.659-4.788 1.325 0 2.464.099 2.795.143v3.24h-1.918c-1.504 0-1.795.715-1.795 1.763v2.313h3.587l-.467 3.622h-3.12V24h6.116C23.406 24 24 23.406 24 22.674V1.326C24 .593 23.406 0 22.675 0z'/></svg>
+                </a>
+                <a aria-label='Share on Twitter' class='tw' expr:href='&quot;https://twitter.com/intent/tweet?url=&quot; + data:post.url + &quot;&amp;text=&quot; + data:post.title' rel='noopener' target='_blank'>
+                  <svg viewBox='0 0 24 24' xmlns='http://www.w3.org/2000/svg'><path d='M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z'/></svg>
+                </a>
+              </div>
+
+              <b:if cond='data:post.featuredImage'>
+                <div class='featured-img'>
+                  <img expr:alt='data:post.title' expr:src='resizeImage(data:post.featuredImage, 1200, &quot;1200:800&quot;)' loading='eager'/>
+                  <a aria-label='Save to Pinterest' class='pinterest-save-btn' expr:href='&quot;https://pinterest.com/pin/create/button/?url=&quot; + data:post.url + &quot;&amp;media=&quot; + data:post.featuredImage + &quot;&amp;description=&quot; + data:post.title' rel='noopener' target='_blank'>
+                    <svg viewBox='0 0 24 24' xmlns='http://www.w3.org/2000/svg'><path d='M12 0C5.373 0 0 5.373 0 12c0 5.084 3.163 9.426 7.627 11.174-.105-.949-.2-2.405.042-3.441.218-.937 1.407-5.965 1.407-5.965s-.359-.719-.359-1.782c0-1.668.967-2.914 2.171-2.914 1.023 0 1.518.769 1.518 1.69 0 1.029-.655 2.568-.994 3.995-.283 1.194.599 2.169 1.777 2.169 2.133 0 3.772-2.249 3.772-5.495 0-2.873-2.064-4.882-5.012-4.882-3.414 0-5.418 2.561-5.418 5.207 0 1.031.397 2.137.893 2.738a.36.36 0 01.083.345l-.333 1.36c-.053.22-.174.267-.402.161-1.499-.698-2.436-2.889-2.436-4.649 0-3.785 2.75-7.262 7.929-7.262 4.163 0 7.398 2.967 7.398 6.931 0 4.136-2.607 7.464-6.227 7.464-1.216 0-2.359-.631-2.75-1.378l-.748 2.853c-.271 1.043-1.002 2.35-1.492 3.146C9.57 23.812 10.763 24 12 24c6.627 0 12-5.373 12-12S18.627 0 12 0z'/></svg>
+                  </a>
+                </div>
+              </b:if>
+
+              <div class='post-body' itemprop='articleBody'>
+                <data:post.body/>
+              </div>
+
+              <!-- Comments -->
+              <b:if cond='data:post.allowComments'>
+                <div class='post-comments'>
+                  <b:include data='post' name='comments'/>
+                </div>
+              </b:if>
+            </b:includable>
+
+            <!-- ===== Includable: archive grid ===== -->
+            <b:includable id='archiveGrid'>
+              <div class='archive-grid'>
+                <b:loop values='data:posts' var='post'>
+                  <b:include data='post' name='postCard'/>
+                </b:loop>
+              </div>
+
+              <!-- Numeric pagination -->
+              <div class='pagination' id='numbered-pagination'>
+                <b:if cond='data:olderPageUrl'>
+                  <a expr:href='data:olderPageUrl' rel='next'>Next &#187;</a>
+                </b:if>
+                <b:if cond='data:newerPageUrl'>
+                  <a expr:href='data:newerPageUrl' rel='prev'>&#171; Prev</a>
+                </b:if>
+              </div>
+            </b:includable>
+
+            <!-- ===== Includable: homepage curated sections ===== -->
+            <b:includable id='homepageSections'>
+              <div class='homepage-sections' id='homepage-sections'>
+
+                <section class='curated-section' data-label='Trending Ideas' data-link-text='See more Trending Ideas'>
+                  <div class='sec-head'>
+                    <h2>Trending Ideas for 2026</h2>
+                    <p class='sec-desc'>Fresh inspiration from the most-loved rooms and styles in our community right now.</p>
+                  </div>
+                  <div class='curated-grid' data-grid='Trending Ideas'>
+                    <div class='pin-card pin-skeleton thumb-wrap'/>
+                    <div class='pin-card pin-skeleton thumb-wrap'/>
+                    <div class='pin-card pin-skeleton thumb-wrap'/>
+                  </div>
+                  <p class='see-more'><a expr:href='data:blog.homepageUrl + &quot;search/label/Trending Ideas&quot;'>See more Trending Ideas &#8594;</a></p>
+                </section>
+
+                <section class='curated-section'>
+                  <div class='sec-head'>
+                    <h2>Fireplace Ideas We Love</h2>
+                    <p class='sec-desc'>Cozy, modern, and timeless fireplace inspiration to anchor your living space.</p>
+                  </div>
+                  <div class='curated-grid' data-grid='Fireplace Ideas'>
+                    <div class='pin-card pin-skeleton thumb-wrap'/>
+                    <div class='pin-card pin-skeleton thumb-wrap'/>
+                    <div class='pin-card pin-skeleton thumb-wrap'/>
+                  </div>
+                  <p class='see-more'><a expr:href='data:blog.homepageUrl + &quot;search/label/Fireplace Ideas&quot;'>See more Fireplace Ideas &#8594;</a></p>
+                </section>
+
+                <section class='curated-section'>
+                  <div class='sec-head'>
+                    <h2>Beautiful Bedroom Ideas</h2>
+                    <p class='sec-desc'>Calming, elegant, and personality-filled bedrooms to copy this season.</p>
+                  </div>
+                  <div class='curated-grid' data-grid='Bedroom'>
+                    <div class='pin-card pin-skeleton thumb-wrap'/>
+                    <div class='pin-card pin-skeleton thumb-wrap'/>
+                    <div class='pin-card pin-skeleton thumb-wrap'/>
+                  </div>
+                  <p class='see-more'><a expr:href='data:blog.homepageUrl + &quot;search/label/Bedroom&quot;'>See more Bedroom Ideas &#8594;</a></p>
+                </section>
+
+                <section class='curated-section'>
+                  <div class='sec-head'>
+                    <h2>Kitchen Inspiration</h2>
+                    <p class='sec-desc'>From farmhouse warmth to modern minimalism &#8212; the heart of the home, reimagined.</p>
+                  </div>
+                  <div class='curated-grid' data-grid='Kitchen'>
+                    <div class='pin-card pin-skeleton thumb-wrap'/>
+                    <div class='pin-card pin-skeleton thumb-wrap'/>
+                    <div class='pin-card pin-skeleton thumb-wrap'/>
+                  </div>
+                  <p class='see-more'><a expr:href='data:blog.homepageUrl + &quot;search/label/Kitchen&quot;'>See more Kitchen Ideas &#8594;</a></p>
+                </section>
+
+                <section class='curated-section'>
+                  <div class='sec-head'>
+                    <h2>Living Room Looks</h2>
+                    <p class='sec-desc'>Layouts, color stories, and styling tricks for living rooms that feel like home.</p>
+                  </div>
+                  <div class='curated-grid' data-grid='Living Room'>
+                    <div class='pin-card pin-skeleton thumb-wrap'/>
+                    <div class='pin-card pin-skeleton thumb-wrap'/>
+                    <div class='pin-card pin-skeleton thumb-wrap'/>
+                  </div>
+                  <p class='see-more'><a expr:href='data:blog.homepageUrl + &quot;search/label/Living Room&quot;'>See more Living Room Ideas &#8594;</a></p>
+                </section>
+
+                <section class='curated-section'>
+                  <div class='sec-head'>
+                    <h2>Outdoor &amp; Garden</h2>
+                    <p class='sec-desc'>Patios, planters, and landscaping ideas to make your outdoor space sing.</p>
+                  </div>
+                  <div class='curated-grid' data-grid='Outdoor Living Spaces'>
+                    <div class='pin-card pin-skeleton thumb-wrap'/>
+                    <div class='pin-card pin-skeleton thumb-wrap'/>
+                    <div class='pin-card pin-skeleton thumb-wrap'/>
+                  </div>
+                  <p class='see-more'><a expr:href='data:blog.homepageUrl + &quot;search/label/Outdoor Living Spaces&quot;'>See more Outdoor Ideas &#8594;</a></p>
+                </section>
+
+              </div>
+            </b:includable>
+
+            <!-- ===== Main routing ===== -->
+            <b:includable id='main'>
+              <b:if cond='data:view.isHomepage'>
+                <b:include name='homepageSections'/>
+              <b:elseif cond='data:view.isPost'/>
+                <b:loop values='data:posts' var='post'>
+                  <b:include data='post' name='post'/>
+                </b:loop>
+
+                <!-- Related posts (by first label) -->
+                <b:loop values='data:posts' var='post'>
+                  <b:if cond='data:post.labels'>
+                    <section class='related-posts'>
+                      <h3>You may also like</h3>
+                      <div class='related-grid' data-related-label='' expr:data-related-label='data:post.labels[0].name' expr:data-current-url='data:post.url'>
+                        <div class='pin-card pin-skeleton thumb-wrap'/>
+                        <div class='pin-card pin-skeleton thumb-wrap'/>
+                        <div class='pin-card pin-skeleton thumb-wrap'/>
+                      </div>
+                    </section>
+                  </b:if>
+                </b:loop>
+              <b:elseif cond='data:view.isLabelSearch'/>
+                <header class='archive-header'>
+                  <h1><data:view.search.label/> Ideas</h1>
+                  <p>Browse all of our <data:view.search.label/> posts &#8212; curated tips, tutorials, and inspiration.</p>
+                </header>
+                <b:include name='archiveGrid'/>
+              <b:elseif cond='data:view.isSearch'/>
+                <header class='archive-header'>
+                  <h1>Search Results</h1>
+                  <p>Showing results for: <strong><data:view.search.query/></strong></p>
+                </header>
+                <b:include name='archiveGrid'/>
+              <b:elseif cond='data:view.isArchive'/>
+                <header class='archive-header'>
+                  <h1>Archive</h1>
+                </header>
+                <b:include name='archiveGrid'/>
+              <b:elseif cond='data:view.isPage'/>
+                <b:loop values='data:posts' var='post'>
+                  <article class='static-page'>
+                    <h1 class='post-title'><data:post.title/></h1>
+                    <div class='post-body'><data:post.body/></div>
+                  </article>
+                </b:loop>
+              <b:else/>
+                <b:include name='archiveGrid'/>
+              </b:if>
+            </b:includable>
+
+            <b:includable id='comments' var='post'>
+              <b:include data='post' name='threaded-comments'/>
+            </b:includable>
+
+          </b:widget>
+        </b:section>
+      </main>
+
+      <!-- SIDEBAR -->
+      <aside class='sidebar'>
+        <b:section class='sidebar-widgets' id='sidebar' showaddelement='yes'>
+
+          <b:widget id='HTML1' locked='false' title='About Me' type='HTML' version='2' visible='true'>
+            <b:widget-settings>
+              <b:widget-setting name='content'>&lt;div class=&quot;about-widget&quot;&gt;&lt;img src=&quot;https://via.placeholder.com/200x200.png?text=Your+Photo&quot; alt=&quot;Author photo&quot;/&gt;&lt;div class=&quot;greet&quot;&gt;Welcome!&lt;/div&gt;&lt;p&gt;Hi, I&#39;m [Your Name]. I share home decor ideas, garden tips, and room inspiration to help you create a home you love.&lt;/p&gt;&lt;a class=&quot;more-link&quot; href=&quot;/p/about.html&quot;&gt;More about me &amp;rarr;&lt;/a&gt;&lt;/div&gt;</b:widget-setting>
+            </b:widget-settings>
+            <b:includable id='main'>
+              <b:if cond='data:title'><h3 class='title'><data:title/></h3></b:if>
+              <div class='widget-content about-widget-content'>
+                <data:content/>
+              </div>
+            </b:includable>
+          </b:widget>
+
+          <b:widget id='BlogSearch1' locked='false' title='Search' type='BlogSearch' version='2' visible='true'>
+            <b:includable id='main'>
+              <b:if cond='data:title'><h3 class='title'><data:title/></h3></b:if>
+              <form action='/search' class='search-widget' method='get'>
+                <input expr:placeholder='&quot;Search &quot; + data:blog.title' name='q' type='text'/>
+                <button type='submit'>Search</button>
+              </form>
+            </b:includable>
+          </b:widget>
+
+          <b:widget id='PopularPosts1' locked='false' title='Popular Posts' type='PopularPosts' version='2' visible='true'>
+            <b:widget-settings>
+              <b:widget-setting name='numItemsToShow'>6</b:widget-setting>
+              <b:widget-setting name='showThumbnails'>true</b:widget-setting>
+              <b:widget-setting name='showSnippets'>false</b:widget-setting>
+              <b:widget-setting name='timeRange'>ALL_TIME</b:widget-setting>
+            </b:widget-settings>
+            <b:includable id='main'>
+              <h3 class='title'><b:eval expr='data:title ?: &quot;Most Loved&quot;'/></h3>
+              <ul class='popular-list'>
+                <b:loop values='data:posts' var='post'>
+                  <li>
+                    <a expr:href='data:post.href'>
+                      <b:if cond='data:post.featuredImage'>
+                        <img expr:alt='data:post.title' expr:src='resizeImage(data:post.featuredImage, 120, &quot;1:1&quot;)' loading='lazy'/>
+                      <b:elseif cond='data:post.thumbnail'/>
+                        <img expr:alt='data:post.title' expr:src='data:post.thumbnail' loading='lazy'/>
+                      </b:if>
+                    </a>
+                    <a expr:href='data:post.href'><data:post.title/></a>
+                  </li>
+                </b:loop>
+              </ul>
+            </b:includable>
+          </b:widget>
+
+          <b:widget id='Label1' locked='false' title='Browse by Room' type='Label' version='2' visible='true'>
+            <b:widget-settings>
+              <b:widget-setting name='display'>LIST</b:widget-setting>
+              <b:widget-setting name='showFreqNumbers'>true</b:widget-setting>
+              <b:widget-setting name='sorting'>ALPHA</b:widget-setting>
+            </b:widget-settings>
+            <b:includable id='main'>
+              <h3 class='title'><b:eval expr='data:title ?: &quot;Categories&quot;'/></h3>
+              <ul class='label-list'>
+                <b:loop values='data:labels' var='label'>
+                  <li>
+                    <a expr:href='data:label.url'><data:label.name/></a>
+                    <b:if cond='data:this.showFreqNumbers'>
+                      <span class='count'><data:label.count/></span>
+                    </b:if>
+                  </li>
+                </b:loop>
+              </ul>
+            </b:includable>
+          </b:widget>
+
+        </b:section>
+      </aside>
+    </div>
+  </div>
+
+  <!-- FOOTER -->
+  <footer class='site-footer'>
+    <div class='container'>
+      <b:section class='footer-section' id='footer' maxwidgets='3' showaddelement='yes'>
+
+        <b:widget id='HTML2' locked='false' title='About' type='HTML' version='2' visible='true'>
+          <b:widget-settings>
+            <b:widget-setting name='content'>&lt;p&gt;A home decor and interior design blog sharing curated ideas, room inspiration, and garden tips for the modern home.&lt;/p&gt;</b:widget-setting>
+          </b:widget-settings>
+          <b:includable id='main'>
+            <div class='footer-col'>
+              <h4><b:eval expr='data:title ?: &quot;About&quot;'/></h4>
+              <data:content/>
+            </div>
+          </b:includable>
+        </b:widget>
+
+        <b:widget id='LinkList1' locked='false' title='Quick Links' type='LinkList' version='2' visible='true'>
+          <b:widget-settings>
+            <b:widget-setting name='link-1'>/p/about.html</b:widget-setting>
+            <b:widget-setting name='text-1'>About</b:widget-setting>
+            <b:widget-setting name='link-2'>/p/contact.html</b:widget-setting>
+            <b:widget-setting name='text-2'>Contact</b:widget-setting>
+            <b:widget-setting name='link-3'>/p/privacy-policy.html</b:widget-setting>
+            <b:widget-setting name='text-3'>Privacy Policy</b:widget-setting>
+            <b:widget-setting name='link-4'>/search/label/Blog</b:widget-setting>
+            <b:widget-setting name='text-4'>Blog</b:widget-setting>
+          </b:widget-settings>
+          <b:includable id='main'>
+            <div class='footer-col'>
+              <h4><b:eval expr='data:title ?: &quot;Quick Links&quot;'/></h4>
+              <ul>
+                <b:loop values='data:links' var='link'>
+                  <li><a expr:href='data:link.target'><data:link.name/></a></li>
+                </b:loop>
+              </ul>
+            </div>
+          </b:includable>
+        </b:widget>
+
+        <b:widget id='HTML3' locked='false' title='Follow' type='HTML' version='2' visible='true'>
+          <b:widget-settings>
+            <b:widget-setting name='content'>&lt;div class=&quot;social-icons&quot;&gt;&lt;a href=&quot;https://pinterest.com/YOURUSER&quot; aria-label=&quot;Pinterest&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;&lt;svg viewBox=&quot;0 0 24 24&quot;&gt;&lt;path d=&quot;M12 0C5.373 0 0 5.373 0 12c0 5.084 3.163 9.426 7.627 11.174-.105-.949-.2-2.405.042-3.441.218-.937 1.407-5.965 1.407-5.965s-.359-.719-.359-1.782c0-1.668.967-2.914 2.171-2.914 1.023 0 1.518.769 1.518 1.69 0 1.029-.655 2.568-.994 3.995-.283 1.194.599 2.169 1.777 2.169 2.133 0 3.772-2.249 3.772-5.495 0-2.873-2.064-4.882-5.012-4.882-3.414 0-5.418 2.561-5.418 5.207 0 1.031.397 2.137.893 2.738a.36.36 0 01.083.345l-.333 1.36c-.053.22-.174.267-.402.161-1.499-.698-2.436-2.889-2.436-4.649 0-3.785 2.75-7.262 7.929-7.262 4.163 0 7.398 2.967 7.398 6.931 0 4.136-2.607 7.464-6.227 7.464-1.216 0-2.359-.631-2.75-1.378l-.748 2.853c-.271 1.043-1.002 2.35-1.492 3.146C9.57 23.812 10.763 24 12 24c6.627 0 12-5.373 12-12S18.627 0 12 0z&quot;/&gt;&lt;/svg&gt;&lt;/a&gt;&lt;a href=&quot;https://instagram.com/YOURUSER&quot; aria-label=&quot;Instagram&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;&lt;svg viewBox=&quot;0 0 24 24&quot;&gt;&lt;path d=&quot;M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zM12 0C8.741 0 8.333.014 7.053.072 2.695.272.273 2.69.073 7.052.014 8.333 0 8.741 0 12c0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98C8.333 23.986 8.741 24 12 24c3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.058-1.28.073-1.689.073-4.948 0-3.259-.015-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98C15.668.014 15.259 0 12 0zm0 5.838a6.162 6.162 0 100 12.324 6.162 6.162 0 000-12.324zM12 16a4 4 0 110-8 4 4 0 010 8zm6.406-11.845a1.44 1.44 0 100 2.881 1.44 1.44 0 000-2.881z&quot;/&gt;&lt;/svg&gt;&lt;/a&gt;&lt;a href=&quot;https://facebook.com/YOURUSER&quot; aria-label=&quot;Facebook&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;&lt;svg viewBox=&quot;0 0 24 24&quot;&gt;&lt;path d=&quot;M22.675 0h-21.35C.595 0 0 .593 0 1.326v21.348C0 23.406.595 24 1.325 24h11.495v-9.294H9.692v-3.622h3.128V8.413c0-3.099 1.893-4.788 4.659-4.788 1.325 0 2.464.099 2.795.143v3.24h-1.918c-1.504 0-1.795.715-1.795 1.763v2.313h3.587l-.467 3.622h-3.12V24h6.116C23.406 24 24 23.406 24 22.674V1.326C24 .593 23.406 0 22.675 0z&quot;/&gt;&lt;/svg&gt;&lt;/a&gt;&lt;/div&gt;</b:widget-setting>
+          </b:widget-settings>
+          <b:includable id='main'>
+            <div class='footer-col'>
+              <h4><b:eval expr='data:title ?: &quot;Follow&quot;'/></h4>
+              <data:content/>
+            </div>
+          </b:includable>
+        </b:widget>
+
+      </b:section>
+
+      <div class='footer-bottom'>
+        <div class='copyright'>Copyright &#169; <span id='current-year'>2026</span> &#8212; <data:blog.title/></div>
+        <button class='back-top' id='back-top' type='button'>Back to top &#8593;</button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ============ JAVASCRIPT ============ -->
+  <script>
+    //<![CDATA[
+    (function() {
+      'use strict';
+
+      // ---- Year ----
+      var yEl = document.getElementById('current-year');
+      if (yEl) yEl.textContent = new Date().getFullYear();
+
+      // ---- Hamburger / mobile nav ----
+      var hamburger = document.getElementById('hamburger-btn');
+      var navList = document.getElementById('nav-list');
+      if (hamburger && navList) {
+        hamburger.addEventListener('click', function() {
+          navList.classList.toggle('open');
+          document.body.classList.toggle('menu-open');
+        });
+        document.addEventListener('click', function(e) {
+          if (navList.classList.contains('open') &&
+              !navList.contains(e.target) && !hamburger.contains(e.target)) {
+            navList.classList.remove('open');
+            document.body.classList.remove('menu-open');
+          }
+        });
+      }
+
+      // ---- Mobile dropdown toggle ----
+      var dropParents = document.querySelectorAll('.nav-list > li.has-dropdown > a');
+      dropParents.forEach(function(a) {
+        a.addEventListener('click', function(e) {
+          if (window.matchMedia('(max-width: 767px)').matches) {
+            e.preventDefault();
+            a.parentElement.classList.toggle('open');
+          }
+        });
+      });
+
+      // ---- Search toggle ----
+      var searchToggle = document.getElementById('search-toggle');
+      var searchForm = document.getElementById('nav-search');
+      if (searchToggle && searchForm) {
+        searchToggle.addEventListener('click', function() {
+          searchForm.classList.toggle('expanded');
+          var input = searchForm.querySelector('input');
+          if (searchForm.classList.contains('expanded') && input) input.focus();
+        });
+      }
+
+      // ---- Back to top ----
+      var backTop = document.getElementById('back-top');
+      if (backTop) {
+        backTop.addEventListener('click', function() {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+      }
+
+      // ---- Pinterest URL helper ----
+      function pinUrl(url, media, desc) {
+        return 'https://pinterest.com/pin/create/button/?url=' + encodeURIComponent(url || '') +
+               '&media=' + encodeURIComponent(media || '') +
+               '&description=' + encodeURIComponent(desc || '');
+      }
+
+      // ---- Pinterest "P" SVG ----
+      var pinSvg = '<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M12 0C5.373 0 0 5.373 0 12c0 5.084 3.163 9.426 7.627 11.174-.105-.949-.2-2.405.042-3.441.218-.937 1.407-5.965 1.407-5.965s-.359-.719-.359-1.782c0-1.668.967-2.914 2.171-2.914 1.023 0 1.518.769 1.518 1.69 0 1.029-.655 2.568-.994 3.995-.283 1.194.599 2.169 1.777 2.169 2.133 0 3.772-2.249 3.772-5.495 0-2.873-2.064-4.882-5.012-4.882-3.414 0-5.418 2.561-5.418 5.207 0 1.031.397 2.137.893 2.738a.36.36 0 01.083.345l-.333 1.36c-.053.22-.174.267-.402.161-1.499-.698-2.436-2.889-2.436-4.649 0-3.785 2.75-7.262 7.929-7.262 4.163 0 7.398 2.967 7.398 6.931 0 4.136-2.607 7.464-6.227 7.464-1.216 0-2.359-.631-2.75-1.378l-.748 2.853c-.271 1.043-1.002 2.35-1.492 3.146C9.57 23.812 10.763 24 12 24c6.627 0 12-5.373 12-12S18.627 0 12 0z"/></svg>';
+
+      // ---- Upgrade Blogger thumbnail URL to higher res ----
+      function upgradeImg(url, size) {
+        if (!url) return '';
+        size = size || 'w600-h450-p-k-no-nu';
+        // Common Blogger image URL patterns
+        return url
+          .replace(/\/s72-c\//, '/' + size + '/')
+          .replace(/\/s72\//,   '/' + size + '/')
+          .replace(/=s72-c$/,   '=' + size)
+          .replace(/=s72$/,     '=' + size)
+          .replace(/\/s\d+(-c)?\//, '/' + size + '/');
+      }
+
+      // ---- Build a pin-card from a feed entry ----
+      function buildCard(entry, size) {
+        var title = entry.title.$t;
+        var url = '';
+        for (var i = 0; i < entry.link.length; i++) {
+          if (entry.link[i].rel === 'alternate') { url = entry.link[i].href; break; }
+        }
+        var img = '';
+        if (entry.media$thumbnail && entry.media$thumbnail.url) {
+          img = upgradeImg(entry.media$thumbnail.url, size || 'w600-h450-p-k-no-nu');
+        } else {
+          // Try to extract first image from content
+          var content = entry.content ? entry.content.$t : (entry.summary ? entry.summary.$t : '');
+          var m = content.match(/<img[^>]+src=["']([^"']+)["']/i);
+          if (m) img = m[1];
+        }
+
+        var card = document.createElement('article');
+        card.className = 'pin-card';
+        card.innerHTML =
+          '<a class="card-link" href="' + url + '">' +
+            '<div class="thumb-wrap">' +
+              (img
+                ? '<img class="thumb" loading="lazy" alt="' + escapeAttr(title) + '" src="' + img + '"/>'
+                : '<div class="thumb pin-skeleton" style="height:100%"></div>') +
+              '<a class="pinterest-save-btn" aria-label="Save to Pinterest" target="_blank" rel="noopener" ' +
+                'href="' + pinUrl(url, img, title) + '" ' +
+                'onclick="event.stopPropagation();">' + pinSvg + '</a>' +
+            '</div>' +
+            '<h3 class="card-title">' + escapeHtml(title) + '</h3>' +
+          '</a>';
+        return card;
+      }
+
+      function escapeHtml(s) {
+        return String(s).replace(/[&<>"']/g, function(c) {
+          return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c];
+        });
+      }
+      function escapeAttr(s) { return escapeHtml(s).replace(/"/g, '&quot;'); }
+
+      // ---- Fetch labeled posts from Blogger JSON feed ----
+      function loadCuratedSection(grid) {
+        var label = grid.getAttribute('data-grid');
+        if (!label) return;
+        var url = '/feeds/posts/default/-/' + encodeURIComponent(label) +
+                  '?alt=json&max-results=6';
+
+        // JSONP fallback for cross-domain on custom domains
+        var script = document.createElement('script');
+        var cb = '__blgcb_' + Math.random().toString(36).slice(2);
+        window[cb] = function(data) {
+          try {
+            var entries = (data && data.feed && data.feed.entry) || [];
+            grid.innerHTML = '';
+            if (!entries.length) {
+              grid.innerHTML = '<p style="grid-column:1/-1;color:#888;">No posts found in this category yet.</p>';
+              return;
+            }
+            entries.forEach(function(e) { grid.appendChild(buildCard(e)); });
+          } catch (err) { console.error('Curated section error:', err); }
+          delete window[cb];
+          script.remove();
+        };
+        script.src = url + '&callback=' + cb;
+        script.onerror = function() {
+          grid.innerHTML = '<p style="grid-column:1/-1;color:#888;">Could not load posts.</p>';
+          delete window[cb];
+        };
+        document.body.appendChild(script);
+      }
+
+      // ---- Run on homepage ----
+      var grids = document.querySelectorAll('.curated-grid[data-grid]');
+      if (grids.length) {
+        // Lazy-load each section as it nears viewport
+        if ('IntersectionObserver' in window) {
+          var io = new IntersectionObserver(function(entries) {
+            entries.forEach(function(e) {
+              if (e.isIntersecting) {
+                loadCuratedSection(e.target);
+                io.unobserve(e.target);
+              }
+            });
+          }, { rootMargin: '200px' });
+          grids.forEach(function(g) { io.observe(g); });
+        } else {
+          grids.forEach(loadCuratedSection);
+        }
+      }
+
+      // ---- Related posts on post pages ----
+      var related = document.querySelector('.related-grid[data-related-label]');
+      if (related) {
+        var label = related.getAttribute('data-related-label');
+        var current = related.getAttribute('data-current-url') || '';
+        if (label) {
+          var url = '/feeds/posts/default/-/' + encodeURIComponent(label) +
+                    '?alt=json&max-results=4';
+          var s = document.createElement('script');
+          var cb = '__rel_' + Math.random().toString(36).slice(2);
+          window[cb] = function(data) {
+            try {
+              var entries = ((data && data.feed && data.feed.entry) || [])
+                .filter(function(e) {
+                  for (var i = 0; i < e.link.length; i++) {
+                    if (e.link[i].rel === 'alternate' && e.link[i].href === current) return false;
+                  }
+                  return true;
+                }).slice(0, 3);
+              related.innerHTML = '';
+              entries.forEach(function(e) { related.appendChild(buildCard(e, 'w400-h300-p-k-no-nu')); });
+            } catch (err) {}
+            delete window[cb]; s.remove();
+          };
+          s.src = url + '&callback=' + cb;
+          document.body.appendChild(s);
+        }
+      }
+
+      // ---- Pinterest button overlay on in-post images ----
+      function decorateInPostImages() {
+        var postBody = document.querySelector('.post-body');
+        if (!postBody) return;
+        var postUrl = (document.querySelector('link[rel="canonical"]') || {}).href || location.href;
+        var postTitle = (document.querySelector('.post-title') || {}).textContent || document.title;
+        var imgs = postBody.querySelectorAll('img');
+        imgs.forEach(function(img) {
+          if (img.closest('.pin-image')) return;
+          if (img.naturalWidth && img.naturalWidth < 200) return;
+          var wrap = document.createElement('span');
+          wrap.className = 'pin-image';
+          img.parentNode.insertBefore(wrap, img);
+          wrap.appendChild(img);
+
+          var btn = document.createElement('a');
+          btn.className = 'pinterest-save-btn';
+          btn.target = '_blank';
+          btn.rel = 'noopener';
+          btn.setAttribute('aria-label', 'Save to Pinterest');
+          btn.href = pinUrl(postUrl, img.src, postTitle);
+          btn.innerHTML = pinSvg;
+          wrap.appendChild(btn);
+        });
+      }
+      decorateInPostImages();
+
+      // ---- Numbered pagination for archive pages ----
+      function buildNumberedPagination() {
+        var pager = document.getElementById('numbered-pagination');
+        if (!pager) return;
+        // We get total post count via the label feed if applicable.
+        // Simpler approach: keep Next/Prev (already rendered).
+        // Numeric pagination across Blogger's keyset is non-trivial; this fallback works.
+      }
+      buildNumberedPagination();
+
+    })();
+    //]]>
+  </script>
+
+</body>
+</html>
